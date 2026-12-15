@@ -7,11 +7,25 @@ import sys
 from pathlib import Path
 
 merged = {}
-for f in sorted(Path(sys.argv[1]).rglob("minutage.json")):
-    for voice, t in json.loads(f.read_text(encoding="utf-8")).items():
+
+
+def add(voices):
+    for voice, t in voices.items():
         v = merged.setdefault(voice, {"lecons": {}, "explications": {}})
         for kind in ("lecons", "explications"):
             v[kind].update(t[kind])
+
+
+files = sorted(Path(sys.argv[1]).rglob("minutage*.json"))
+# D'abord un minutage déjà réuni (enregistrement précédent), puis les lots, plus récents.
+for f in files:
+    j = json.loads(f.read_text(encoding="utf-8"))
+    if "voices" in j:
+        add(j["voices"])
+for f in files:
+    j = json.loads(f.read_text(encoding="utf-8"))
+    if "voices" not in j:
+        add(j)
 for voice, t in merged.items():
     missing = [s for s in range(1, 115) if str(s) not in t["explications"]]
     print(voice, "sourates :", len(t["explications"]), "manquantes :", missing,

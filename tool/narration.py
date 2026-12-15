@@ -62,7 +62,9 @@ async def synth(text, path, sem):
     async with sem:
         for attempt in range(8):
             try:
-                await edge_tts.Communicate(text, VOICES[voice], rate=RATE).save(str(path))
+                # Une connexion qui ne répond plus ne doit pas bloquer tout le lot.
+                await asyncio.wait_for(
+                    edge_tts.Communicate(text, VOICES[voice], rate=RATE).save(str(path)), timeout=180)
                 if path.exists() and path.stat().st_size > 2000:
                     return
             except Exception as e:  # noqa: BLE001

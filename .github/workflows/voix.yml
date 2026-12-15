@@ -1,9 +1,13 @@
 name: voix
 
-# Enregistre le narrateur (voix d'homme et voix de femme) et publie les fichiers
+# Enregistre le narrateur (voix d'homme) et publie les fichiers
 # dans la version « voix-v1 » de ce dépôt, où l'appli Hifz en famille les télécharge.
 on:
   workflow_dispatch:
+    inputs:
+      shards:
+        description: Lots à enregistrer (liste JSON)
+        default: '[0, 1, 2, 3, 4, 5, 6, 7, 8, 9]'
 
 permissions:
   contents: write
@@ -28,7 +32,7 @@ jobs:
       fail-fast: false
       matrix:
         voice: [homme]
-        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+        shard: ${{ fromJSON(inputs.shards) }}
     steps:
       - uses: actions/checkout@v4
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
@@ -37,11 +41,9 @@ jobs:
       - name: Publier
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release upload voix-v1 out/*.mp3 --clobber
-      - uses: actions/upload-artifact@v4
-        with:
-          name: minutage-${{ matrix.voice }}-${{ matrix.shard }}
-          path: out/minutage.json
+        run: |
+          mv out/minutage.json "out/minutage-${{ matrix.voice }}-${{ matrix.shard }}.json"
+          gh release upload voix-v1 out/*.mp3 out/minutage-*.json --clobber
 
   merge:
     needs: record
@@ -49,10 +51,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with:
-          pattern: minutage-*
-          path: lots
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release download voix-v1 -p 'minutage*.json' -D lots
       - run: python tool/merge_minutage.py lots minutage.json
       - env:
           GH_TOKEN: ${{ github.token }}
