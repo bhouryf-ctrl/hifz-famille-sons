@@ -17,4 +17,7 @@ for voice, t in merged.items():
     print(voice, "sourates :", len(t["explications"]), "manquantes :", missing,
           "· enseignements :", sum(len(x) for x in t["lecons"].values()),
           "· explications :", sum(len(x) for x in t["explications"].values()))
+bad = [v for v, t in merged.items() if len(t["explications"]) != 114]
+if not merged or bad:
+    sys.exit(f"minutage incomplet ({bad or 'aucune voix'}) : rien n'est publié")
 Path(sys.argv[2]).write_text(json.dumps({"version": 1, "voices": merged}, separators=(",", ":")), encoding="utf-8")
