@@ -1,0 +1,58 @@
+name: voix
+
+# Enregistre le narrateur (voix d'homme et voix de femme) et publie les fichiers
+# dans la version « voix-v1 » de ce dépôt, où l'appli Hifz en famille les télécharge.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view voix-v1 >/dev/null 2>&1 || gh release create voix-v1 \
+            --title "Voix du narrateur" \
+            --notes "Enseignements d'Al-Mukhtasar et explication d'Al-Muyassar, lus en arabe par la voix de Microsoft Hamed."
+
+  record:
+    needs: prepare
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    strategy:
+      fail-fast: false
+      matrix:
+        voice: [homme]
+        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install edge-tts
+      - run: python tool/narration.py ${{ matrix.voice }} ${{ matrix.shard }} 10 out
+      - name: Publier
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload voix-v1 out/*.mp3 --clobber
+      - uses: actions/upload-artifact@v4
+        with:
+          name: minutage-${{ matrix.voice }}-${{ matrix.shard }}
+          path: out/minutage.json
+
+  merge:
+    needs: record
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: minutage-*
+          path: lots
+      - run: python tool/merge_minutage.py lots minutage.json
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload voix-v1 minutage.json --clobber
